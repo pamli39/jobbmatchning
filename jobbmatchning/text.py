@@ -17,8 +17,28 @@ STOPWORDS = set(
     the and a an of to in for on with as at by from is are be or this that we you your our will
     have has it its their they them who what which about into more can all any not if than
     job role work team company position experience years year
+    eller hos dess vars bland mellan enligt någon något några själv sådan sådana varje vidare
+    gärna god goda bra stor stora ny nya tjänst tjänsten rollen arbetet företaget söker sök
+    ansök ansökan erfarenhet erfarenheter kunskap kunskaper ha också
     """.split()
 )
+
+# Lätt stemming för svenska (och engelska) – räcker för att "utvecklar", "utvecklingen"
+# och "utveckling" ska räknas som samma ord i textlikheten.
+_SUFFIXES = sorted(
+    """heterna hetens heten heter het andet anden ande ende arna erna orna ingen ingar ning
+    ings aste are ade ens ast ing ar er or en et na at ed es a e s""".split(),
+    key=len, reverse=True,
+)
+
+
+def stem(token: str) -> str:
+    if not token.isalpha() or len(token) < 6:
+        return token
+    for suf in _SUFFIXES:
+        if token.endswith(suf) and len(token) - len(suf) >= 4:
+            return token[: -len(suf)]
+    return token
 
 TOKEN_RE = re.compile(r"[a-zåäöéü0-9][a-zåäöéü0-9+#.\-]*", re.IGNORECASE)
 TAG_RE = re.compile(r"<[^>]+>")
@@ -44,7 +64,7 @@ def tokenize(text: str) -> list[str]:
         t = t.strip(".-")
         if len(t) < 2 or t in STOPWORDS or t.isdigit():
             continue
-        tokens.append(t)
+        tokens.append(stem(t))
     return tokens
 
 

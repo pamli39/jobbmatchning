@@ -5,6 +5,10 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .analys import AdAnalysis
 
 LINKEDIN_JOB_RE = re.compile(r"linkedin\.com/(?:comm/)?jobs/view/(?:[^/?\s]*?-)?(\d{6,})")
 
@@ -57,6 +61,7 @@ class Profile:
     locations: list[str] = field(default_factory=list)
     remote_ok: bool = True
     years_experience: float | None = None
+    traits: list[str] = field(default_factory=list)  # personliga egenskaper, t.ex. "Noggrann"
     exclude_keywords: list[str] = field(default_factory=list)
     min_score: int = 0
 
@@ -75,3 +80,5 @@ class MatchResult:
     reasons: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     status: str = "ny"
+    analysis: "AdAnalysis | None" = None
+    tips: list[str] = field(default_factory=list)

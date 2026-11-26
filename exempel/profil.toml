@@ -7,6 +7,8 @@ erfarenhet_ar = 5
 onskade_titlar = ["Dataanalytiker", "Data Analyst", "BI-utvecklare", "Data Engineer"]
 orter = ["Stockholm", "Uppsala"]
 distans_ok = true
+# Personliga egenskaper (matchas mot "vi söker dig som är noggrann …"). Utelämna för att läsa från CV:t.
+egenskaper = ["analytisk", "noggrann", "strukturerad", "kommunikativ", "nyfiken"]
 
 [kompetenser]
 # Kompetenser som ska räknas även om de inte står i CV:t

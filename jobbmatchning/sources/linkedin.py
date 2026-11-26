@@ -36,12 +36,23 @@ META_KEYS = {
     "ort": "location", "plats": "location", "location": "location",
     "url": "url", "länk": "url", "lank": "url", "link": "url",
     "typ": "workplace_type", "arbetsplats": "workplace_type",
+    "kommun": "location", "arbetsort": "location", "placeringsort": "location", "stad": "location",
+    "publicerad": "published", "publicerat": "published",
 }
+# Platsbanken-/övriga faktarader som behålls i beskrivningen (för analysen)
+FACT_KEYS = {"omfattning", "varaktighet", "anställningsform", "lönetyp", "lön", "sista ansökningsdag",
+             "tillträde", "antal platser", "arbetstid", "referens", "yrke"}
 META_RE = re.compile(r"^\s*([A-Za-zÅÄÖåäö]+)\s*:\s*(.+?)\s*$")
 
 WORKPLACE_RE = re.compile(r"\b(distans|på distans|remote|hybrid|på plats|on-site|onsite)\b", re.IGNORECASE)
 DESCRIPTION_START_RE = re.compile(
     r"^(om jobbet|about the job|om tjänsten|om rollen|om oss|job description|beskrivning|arbetsuppgifter)\b",
+    re.IGNORECASE,
+)
+SECTION_RE = re.compile(
+    r"^(dina arbetsuppgifter|arbetsuppgifter|ansvarsområden|i rollen|vi tror att du|vi söker|vem är du|"
+    r"vem söker vi|om dig|din profil|din bakgrund|profil|krav|kvalifikationer|meriterande|om oss|"
+    r"om företaget|vi erbjuder|requirements|qualifications|responsibilities|what you|who you|about you)\b",
     re.IGNORECASE,
 )
 # LinkedIn-brus som ofta följer med när man kopierar sidan
@@ -67,15 +78,22 @@ def parse_ad_text(text: str, source: str = "linkedin") -> JobAd | None:
     if not lines:
         return None
 
+    # Metadatarader ("Titel: …", "Kommun: Umeå", "Sista ansökningsdag: …") bland de första raderna
     meta: dict[str, str] = {}
+    facts: list[str] = []
     body: list[str] = []
     for i, ln in enumerate(lines):
         m = META_RE.match(ln)
-        if m and m.group(1).lower() in META_KEYS and not body:
-            meta[META_KEYS[m.group(1).lower()]] = m.group(2)
-        else:
-            body = lines[i:]
-            break
+        key = m.group(1).lower() if m else ""
+        if m and key in META_KEYS and i < 20:
+            meta.setdefault(META_KEYS[key], m.group(2))
+            continue
+        if i < 20 and re.match(rf"^\s*({'|'.join(FACT_KEYS)})\s*:", ln, re.IGNORECASE):
+            facts.append(ln)
+            continue
+        body.append(ln)
+    if not body:
+        body = [meta.get("title", "")]
 
     url = meta.get("url", "")
     if not url:
@@ -87,13 +105,19 @@ def parse_ad_text(text: str, source: str = "linkedin") -> JobAd | None:
             url = m.group(0) if m else ""
 
     # Header = rader före "Om jobbet"/"About the job"
-    header, description = [], []
-    for i, ln in enumerate(body):
+    # Rubrikdelen (titel, företag, ort …) slutar vid "Om jobbet", första sektionsrubrik,
+    # första punktlista eller första långa textrad – dock senast efter 6 rader.
+    split, skip = min(6, len(body)), 0
+    for i, ln in enumerate(body[:7]):
+        if i == 0:
+            continue
         if DESCRIPTION_START_RE.match(ln):
-            header, description = body[:i], body[i + 1:]
+            split, skip = i, 1
             break
-    else:
-        header, description = body[:6], body[6:] if len(body) > 6 else body
+        if SECTION_RE.match(ln) or ln.startswith(("-", "•", "*")) or len(ln) > 90:
+            split = i
+            break
+    header, description = body[:split], body[split + skip:]
 
     # Dela LinkedIn-rader som "Företag · Ort · 2 dagar sedan" i delar och släng brus
     header_clean = []
@@ -127,6 +151,8 @@ def parse_ad_text(text: str, source: str = "linkedin") -> JobAd | None:
                 company = part
 
     desc_text = "\n".join(description) if description else "\n".join(body[1:])
+    if facts:
+        desc_text = "\n".join(facts) + "\n\n" + desc_text
     return JobAd(
         title=title,
         company=company,
@@ -135,6 +161,7 @@ def parse_ad_text(text: str, source: str = "linkedin") -> JobAd | None:
         url=url,
         source=source,
         workplace_type=workplace,
+        published=meta.get("published", ""),
     )
 
 

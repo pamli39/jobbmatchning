@@ -19,6 +19,35 @@ För varje annons får du:
 * **Varningar** – t.ex. "Kräver 8 års erfarenhet (du har 5)" eller uteslutna ord som "provision"
 * En **HTML-rapport** med filter, statusval och knappen **Öppna & sök**
 
+## Svenska annonser och annonsanalys
+
+Verktyget läser både svenska och engelska annonser – från LinkedIn, Platsbanken eller
+andra jobbsajter (kopiera texten till en `.txt`-fil). För varje annons tas fram:
+
+| Analys | Exempel |
+|---|---|
+| Krav vs meriterande | Svenska rubriker som *Vi tror att du*, *Din profil*, *Meriterande*, och meningar som *"Det är ett krav att du har B-körkort"* |
+| Erfarenhetskrav | *"minst två års erfarenhet"*, *"3–5 års"*, *"ett par års"* |
+| Anställning & omfattning | Tillsvidare, visstid/vikariat, konsultuppdrag, heltid/deltid |
+| Lön, tillträde, sista ansökningsdag | *"Fast månadslön"*, *"Tillträde enligt överenskommelse"*, *"Löpande urval"* |
+| Utbildning | Högskola/eftergymnasial, YH, civilingenjör, legitimation … |
+| Språk- och körkortskrav | Svenska i tal och skrift (krav), tyska (meriterande), B-körkort |
+| Personliga egenskaper | Noggrann, självgående, strukturerad, kommunikativ … jämförs med dina egenskaper |
+| Arbetsuppgifter | Sammanfattade punkter |
+| Tips inför ansökan | Vad du ska lyfta fram, hur du bemöter saknade krav, ansökningsspråk |
+
+Svenska och engelska titlar matchas mot varandra (*Data Analyst* ↔ *Dataanalytiker*),
+och textlikheten använder svensk ordstamning (*utvecklar*, *utveckling*, *utvecklingen*).
+
+**Marknadsanalys** över alla annonser visar vilka kompetenser som efterfrågas mest,
+vilka du oftast saknar, vilka egenskaper som efterfrågas och median för erfarenhetskrav:
+
+```bash
+jobbmatch analys -a annonser/
+jobbmatch skanna -a annonser/ --analys      # tabell + marknadsanalys
+jobbmatch visa <Id> -a annonser/            # full annonsanalys och tips för ett jobb
+```
+
 ## Varför inte direkt från LinkedIn-appen?
 
 LinkedIn har inget öppet API för jobbannonser, och deras villkor förbjuder automatisk
@@ -76,6 +105,7 @@ erfarenhet_ar = 5
 onskade_titlar = ["Dataanalytiker", "Data Analyst", "BI-utvecklare"]
 orter = ["Stockholm", "Uppsala"]
 distans_ok = true
+egenskaper = ["noggrann", "strukturerad", "kommunikativ"]   # utelämna = läses från CV:t
 
 [kompetenser]
 extra = ["Tableau"]                # räknas även om de inte står i CV:t
@@ -90,8 +120,8 @@ uteslut = ["provision"]            # kraftigt avdrag om annonsen innehåller ord
 min_poang = 40
 ```
 
-Kompetenslexikonet (svenska + engelska, ca 100 kompetenser inom IT, data, ekonomi, sälj,
-HR, vård, bygg m.m.) finns i `jobbmatchning/skills.py` och är lätt att utöka.
+Kompetenslexikonet (svenska + engelska, ca 115 kompetenser inom IT, data, ekonomi, sälj,
+HR, vård, bygg m.m. – inklusive svenska system och certifikat som Visma, Fortnox, ID06 och truckkort) finns i `jobbmatchning/skills.py` och är lätt att utöka.
 
 ## Utveckling
 

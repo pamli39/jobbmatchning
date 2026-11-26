@@ -111,3 +111,66 @@ def test_cli_scan_and_apply(tmp_path, capsys):
 def test_tracker_rejects_unknown_status(tmp_path):
     with pytest.raises(ValueError):
         Tracker(tmp_path / "s.json").set("x", "okänd")
+
+
+# ---------------------------------------------------------------- svenska annonser & analys
+
+from jobbmatchning.analys import analyze_ad, detect_language, required_years  # noqa: E402
+
+
+def _platsbanken_ad():
+    return linkedin.load_path(EXEMPEL / "annonser" / "platsbanken_ekonomiassistent.txt")[0]
+
+
+def test_platsbanken_fields_are_parsed():
+    ad = _platsbanken_ad()
+    assert ad.company == "Bygg & Fastighet i Norrland AB"
+    assert ad.location == "Umeå"
+    assert ad.published == "20 november 2026"
+
+
+def test_swedish_requirements_are_classified():
+    req, merit, other = classify_ad_skills(_platsbanken_ad())
+    # "Vi tror att du"-blocket = krav, "Det är ett krav att du har B-körkort" = krav,
+    # "Erfarenhet av Visma är meriterande" = meriterande
+    assert {"Redovisning", "Svenska", "Ekonomi", "B-körkort"} <= req
+    assert merit == {"Ekonomisystem"}
+    assert "Byggnation" not in req | merit | other  # "Bygg" i arbetsgivarens namn
+
+
+def test_swedish_number_words_for_experience():
+    assert required_years("Du har minst två års erfarenhet av redovisning") == 2
+    assert required_years("Vi söker dig med 3-5 års relevant erfarenhet") == 3
+    assert required_years("ett par års arbetslivserfarenhet") == 2
+    assert required_years("at least five years of experience") == 5
+
+
+def test_ad_analysis_facts():
+    an = analyze_ad(_platsbanken_ad())
+    assert an.language == "svenska"
+    assert an.employment == ["Tillsvidare"]
+    assert an.extent == "Heltid"
+    assert an.deadline == "2026-12-15"
+    assert an.years == 2
+    assert an.languages_required == ["Svenska"]
+    assert an.drivers_license == "Krav"
+    assert {"Noggrann", "Strukturerad", "Självgående"} <= set(an.traits)
+    assert "Högskola/eftergymnasial" in an.education
+    assert an.tasks and "leverantörsreskontra" in an.tasks[0]
+
+
+def test_language_detection():
+    assert detect_language("Vi söker dig som har erfarenhet av redovisning och är noggrann.") == "svenska"
+    assert detect_language("We are looking for an engineer with experience in data.") == "engelska"
+
+
+def test_english_title_matches_swedish_title():
+    profile = Profile(desired_titles=["Data Analyst"])
+    r = match_ads(profile, [JobAd(title="Dataanalytiker", description="SQL"), JobAd(title="Undersköterska", description="vård")])
+    assert r[0].ad.title == "Dataanalytiker" and r[0].title_score >= 0.9
+
+
+def test_cli_analys_command(capsys):
+    rc = main(["analys", "-p", str(EXEMPEL / "profil.toml"), "-a", str(EXEMPEL / "annonser")])
+    out = capsys.readouterr().out
+    assert rc == 0 and "MARKNADSANALYS" in out and "Kompetenser du oftast saknar" in out

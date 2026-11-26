@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from difflib import SequenceMatcher
 
+from .analys import analyze_ad, application_tips
 from .models import JobAd, MatchResult, Profile
 from .skills import extract_skills
 from .text import TfIdf, normalize, tokenize
@@ -24,54 +25,101 @@ from .text import TfIdf, normalize, tokenize
 W_SKILLS, W_TEXT, W_TITLE, W_LOCATION = 0.50, 0.20, 0.20, 0.10
 
 REQUIRED_HEAD_RE = re.compile(
-    r"(krav|kvalifikationer|vi söker dig som|du har|du som söker|vem är du|din profil|om dig|"
-    r"requirements|qualifications|must have|what you bring|who you are|you have|skall-krav|ska-krav)",
+    r"(krav|kvalifikationer|vi söker dig som|vi tror att du|vi ser gärna att du|du har|du är|du som söker|"
+    r"vem är du|vem söker vi|vem vi söker|din profil|din bakgrund|om dig|profil|kompetenser|erfarenheter|"
+    r"bakgrund|för att lyckas|för att trivas|ska-krav|skall-krav|requirements|qualifications|must have|"
+    r"what you bring|who you are|you have|about you|your profile|we.re looking for)",
     re.IGNORECASE,
 )
 MERIT_HEAD_RE = re.compile(
-    r"(meriterande|meriterar|merit|nice to have|bonus|plus om|det är ett plus|is a plus|"
-    r"preferred|good to have|önskvärt|fördel)",
+    r"(meriterande|meriterar|merit|bör-krav|börkrav|nice to have|bonus|plus om|det är ett plus|is a plus|"
+    r"preferred|good to have|önskvärt|fördel|extra plus)",
     re.IGNORECASE,
 )
 OTHER_HEAD_RE = re.compile(
-    r"^(om oss|om företaget|about us|vi erbjuder|we offer|förmåner|benefits|ansökan|how to apply|"
-    r"arbetsuppgifter|ansvarsområden|responsibilities|what you.ll do|om tjänsten|om rollen)\b",
+    r"^(om oss|om företaget|om arbetsplatsen|om verksamheten|about us|vi erbjuder|det här erbjuder vi|"
+    r"we offer|förmåner|benefits|ansökan|övrig information|anställningsvillkor|kontakt|how to apply|"
+    r"dina arbetsuppgifter|arbetsuppgifter|ansvarsområden|i rollen|responsibilities|what you.ll do|"
+    r"om tjänsten|om rollen|om jobbet)\b",
     re.IGNORECASE,
 )
-YEARS_RE = re.compile(
-    r"(\d{1,2})\s*(?:\+|-\s*\d{1,2})?\s*(?:års|år|years?|yrs)(?:\s+\w+){0,4}?\s+(?:erfarenhet|experience)",
+INLINE_REQUIRED_RE = re.compile(
+    r"\b(krav|kräver|kravet|måste|ska(?:ll)? ha|förutsätter|obligatorisk|required|must|mandatory)\b",
     re.IGNORECASE,
 )
+INLINE_MERIT_RE = re.compile(
+    r"\b(meriterande|meriterar|merit|är ett plus|plus om|fördel|önskvärt|nice to have|bonus|preferred|is a plus)\b",
+    re.IGNORECASE,
+)
+# Titeldelen som beskriver arbetsgivaren, t.ex. "Ekonomiassistent till Bygg AB"
+TITLE_EMPLOYER_RE = re.compile(r"\s+(?:till|hos|på|at|for|för|med)\s+.*$", re.IGNORECASE)
+
+# Svensk/engelsk titelöversättning, så att "Data Analyst" matchar "Dataanalytiker"
+TITLE_TRANSLATIONS = {
+    "analyst": "analytiker", "developer": "utvecklare", "engineer": "ingenjör", "manager": "chef",
+    "project manager": "projektledare", "product owner": "produktägare", "consultant": "konsult",
+    "accountant": "redovisningsekonom", "controller": "controller", "sales": "sälj", "salesperson": "säljare",
+    "nurse": "sjuksköterska", "teacher": "lärare", "assistant": "assistent", "coordinator": "koordinator",
+    "designer": "designer", "architect": "arkitekt", "administrator": "administratör", "economist": "ekonom",
+    "specialist": "specialist", "technician": "tekniker", "recruiter": "rekryterare", "lawyer": "jurist",
+    "software": "system", "data": "data", "business": "affärs", "customer service": "kundtjänst",
+    "support": "support", "head of": "chef", "lead": "ledare", "senior": "senior", "junior": "junior",
+}
+
+
+def _title_core(title: str) -> str:
+    return TITLE_EMPLOYER_RE.sub("", title)
+
+
+def _title_variants(title: str) -> set[str]:
+    """Titeln normaliserad, översatt till svenska och ihopskriven ("data analytiker" -> "dataanalytiker")."""
+    t = normalize(_title_core(title))
+    sv = t
+    for en, swe in sorted(TITLE_TRANSLATIONS.items(), key=lambda x: -len(x[0])):
+        sv = re.sub(rf"(?<![a-zåäö]){re.escape(en)}(?![a-zåäö])", swe, sv)
+    return {t, sv, sv.replace(" ", "")}
 
 
 def classify_ad_skills(ad: JobAd, extra: dict[str, list[str]] | None = None) -> tuple[set[str], set[str], set[str]]:
-    """Dela upp annonsens kompetenser i (krav, meriterande, övriga)."""
+    """Dela upp annonsens kompetenser i (krav, meriterande, övriga).
+
+    Rubriker ("Krav", "Vi tror att du", "Meriterande" …) styr hela blocket under dem,
+    medan meningar som "Det är ett krav att du har B-körkort" eller "Erfarenhet av
+    Visma är meriterande" avgör enbart sin egen mening.
+    """
     required: set[str] = set()
     merit: set[str] = set()
     other: set[str] = set()
+    buckets = {"required": required, "merit": merit, "other": other}
     mode = "other"
     for line in ad.description.splitlines():
         stripped = line.strip()
         if not stripped:
             continue
-        found = extract_skills(stripped, extra)
-        is_heading = len(stripped) < 70 and not stripped.startswith(("-", "•", "*"))
-        if MERIT_HEAD_RE.search(stripped):
-            # "Erfarenhet av X är meriterande" – gäller raden; som rubrik – gäller blocket
-            if is_heading and not found:
+        is_heading = (len(stripped) < 70 and not stripped.startswith(("-", "•", "*"))
+                      and not stripped.endswith(".") and not extract_skills(stripped, extra))
+        if is_heading:
+            if MERIT_HEAD_RE.search(stripped):
                 mode = "merit"
-            merit |= found
-            continue
-        if is_heading and REQUIRED_HEAD_RE.search(stripped) and not found:
-            mode = "required"
-            continue
-        if is_heading and OTHER_HEAD_RE.search(stripped) and not found:
-            mode = "other"
-            continue
-        {"required": required, "merit": merit, "other": other}[mode].update(found)
+                continue
+            if OTHER_HEAD_RE.search(stripped):
+                mode = "other"
+                continue
+            if REQUIRED_HEAD_RE.search(stripped):
+                mode = "required"
+                continue
+        for sentence in re.split(r"(?<=[.!?;])\s+", stripped):
+            found = extract_skills(sentence, extra)
+            if not found:
+                continue
+            if INLINE_MERIT_RE.search(sentence):
+                merit.update(found)
+            elif INLINE_REQUIRED_RE.search(sentence):
+                required.update(found)
+            else:
+                buckets[mode].update(found)
 
-    title_skills = extract_skills(ad.title, extra)
-    required |= title_skills
+    required |= extract_skills(_title_core(ad.title), extra)
     merit -= required
     other -= required | merit
     if ad.title_only or not ad.description:
@@ -82,21 +130,19 @@ def classify_ad_skills(ad: JobAd, extra: dict[str, list[str]] | None = None) -> 
 def _title_score(ad_title: str, desired: list[str]) -> float:
     if not desired:
         return 0.5
-    at = normalize(ad_title)
-    at_tokens = set(tokenize(at))
+    ad_variants = _title_variants(ad_title)
     best = 0.0
     for d in desired:
-        dn = normalize(d)
-        ratio = SequenceMatcher(None, dn, at).ratio()
-        d_tokens = set(tokenize(dn))
-        overlap = len(d_tokens & at_tokens) / len(d_tokens) if d_tokens else 0.0
-        contains = 1.0 if dn and dn in at else 0.0
-        # Sammansatta svenska ord: "utvecklare" i "systemutvecklare"
-        partial = max(
-            (1.0 for dt in d_tokens for t in at_tokens if len(dt) >= 5 and (dt in t or t in dt)),
-            default=0.0,
-        ) * 0.7
-        best = max(best, contains, overlap, ratio, partial)
+        for dv in _title_variants(d):
+            d_tokens = set(tokenize(dv))
+            for av in ad_variants:
+                a_tokens = set(tokenize(av))
+                contains = 1.0 if dv in av else 0.0
+                overlap = len(d_tokens & a_tokens) / len(d_tokens) if d_tokens else 0.0
+                ratio = SequenceMatcher(None, dv, av).ratio()
+                # Sammansatta svenska ord: "utvecklare" i "systemutvecklare"
+                partial = 0.7 if any(len(dt) >= 5 and (dt in t or t in dt) for dt in d_tokens for t in a_tokens) else 0.0
+                best = max(best, contains, overlap, ratio, partial)
     return min(best, 1.0)
 
 
@@ -113,12 +159,6 @@ def _location_score(ad: JobAd, profile: Profile) -> tuple[float, str | None]:
         if normalize(loc) in text:
             return 1.0, f"Ort matchar ({loc})"
     return 0.2, None
-
-
-def _required_years(text: str) -> int | None:
-    years = [int(m.group(1)) for m in YEARS_RE.finditer(text)]
-    years = [y for y in years if 0 < y <= 25]
-    return max(years) if years else None
 
 
 def match_ads(
@@ -192,13 +232,21 @@ def match_ads(
         if hits:
             penalty += 0.35
             warnings.append("Innehåller uteslutna ord: " + ", ".join(hits))
-        req_years = _required_years(ad.description)
+        analysis = analyze_ad(ad)
+        req_years = analysis.years
         if req_years and profile.years_experience is not None and req_years > profile.years_experience + 1:
             gap = req_years - profile.years_experience
             penalty += min(0.25, 0.06 * gap)
             warnings.append(f"Kräver {req_years} års erfarenhet (du har {profile.years_experience:g})")
         if missing_req:
             warnings.append("Saknade krav: " + ", ".join(missing_req))
+        trait_hits = [t for t in analysis.traits if t in profile.traits]
+        if trait_hits:
+            reasons.append("Dina egenskaper efterfrågas: " + ", ".join(t.lower() for t in trait_hits))
+        if "Svenska" in analysis.languages_required and "Svenska" not in profile_skills:
+            warnings.append("Kräver svenska")
+        if analysis.security_clearance:
+            warnings.append("Kräver säkerhetsprövning")
         if ad.title_only:
             warnings.append("Endast titel känd – öppna annonsen och spara texten för exaktare matchning")
 
@@ -215,7 +263,9 @@ def match_ads(
             missing_other=missing_other,
             reasons=reasons,
             warnings=warnings,
+            analysis=analysis,
         ))
+        results[-1].tips = application_tips(analysis, results[-1], profile, profile.traits)
 
     results.sort(key=lambda r: r.score, reverse=True)
     return results

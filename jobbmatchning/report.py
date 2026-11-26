@@ -8,6 +8,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from .analys import MarketSummary
 from .models import MatchResult, Profile
 from .tracker import STATUSES
 
@@ -27,13 +28,18 @@ def terminal_table(results: list[MatchResult], limit: int = 20) -> str:
 def write_csv(results: list[MatchResult], path: str | Path) -> None:
     with Path(path).open("w", encoding="utf-8-sig", newline="") as fh:
         w = csv.writer(fh, delimiter=";")
-        w.writerow(["poang", "status", "titel", "foretag", "ort", "kalla", "matchade", "saknade_krav", "varningar", "url", "id"])
+        w.writerow(["poang", "status", "titel", "foretag", "ort", "kalla", "matchade", "saknade_krav", "varningar",
+                    "sprak", "anstallning", "omfattning", "lon", "sista_ansokningsdag", "erfarenhet_ar", "egenskaper", "url", "id"])
         for r in results:
-            a = r.ad
+            a, an = r.ad, r.analysis
             w.writerow([
                 r.score, r.status, a.title, a.company, a.location, a.source,
                 ", ".join(r.matched_skills), ", ".join(r.missing_required),
-                " | ".join(r.warnings), a.url, a.id,
+                " | ".join(r.warnings),
+                an.language if an else "", ", ".join(an.employment) if an else "", an.extent if an else "",
+                an.salary if an else "", an.deadline if an else "", (an.years or "") if an else "",
+                ", ".join(an.traits) if an else "",
+                a.url, a.id,
             ])
 
 
@@ -57,6 +63,10 @@ def _result_dict(r: MatchResult) -> dict:
         "missingOther": r.missing_other[:12],
         "reasons": r.reasons,
         "warnings": r.warnings,
+        "facts": r.analysis.facts() if r.analysis else [],
+        "tasks": r.analysis.tasks if r.analysis else [],
+        "tips": r.tips,
+        "lang": r.analysis.language if r.analysis else "",
         "parts": {
             "Kompetenser": round(r.skill_score * 100),
             "Text": round(r.text_score * 100),
@@ -66,12 +76,29 @@ def _result_dict(r: MatchResult) -> dict:
     }
 
 
-def write_html(results: list[MatchResult], profile: Profile, path: str | Path) -> None:
+def _market_dict(m: MarketSummary | None, profile: Profile) -> dict | None:
+    if m is None or not m.n_ads:
+        return None
+    return {
+        "n": m.n_ads,
+        "skills": [{"name": s, "count": c, "have": s in profile.skills} for s, c in m.top_skills],
+        "gaps": [{"name": s, "count": c} for s, c in m.top_gaps],
+        "traits": [{"name": t, "count": c, "have": t in profile.traits} for t, c in m.top_traits],
+        "languages": dict(m.languages.most_common()),
+        "employment": dict(m.employment.most_common()),
+        "medianYears": m.median_years,
+    }
+
+
+def write_html(results: list[MatchResult], profile: Profile, path: str | Path,
+               market: MarketSummary | None = None) -> None:
     payload = json.dumps([_result_dict(r) for r in results], ensure_ascii=False).replace("</", "<\\/")
+    market_json = json.dumps(_market_dict(market, profile), ensure_ascii=False).replace("</", "<\\/")
     statuses = json.dumps(STATUSES, ensure_ascii=False)
     skills = ", ".join(sorted(profile.skills)) or "–"
     page = (
         _TEMPLATE.replace("__DATA__", payload)
+        .replace("__MARKET__", market_json)
         .replace("__STATUSES__", statuses)
         .replace("__NAME__", html.escape(profile.name or "min profil"))
         .replace("__SKILLS__", html.escape(skills))
@@ -129,6 +156,22 @@ color:#fff;text-decoration:none;cursor:pointer}
 .actions select{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);
 background:var(--bg);color:var(--text)}
 code{font-size:12px;color:var(--muted)}
+details.an{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}
+details.an summary{cursor:pointer;color:var(--accent);font-weight:600}
+.facts{display:grid;grid-template-columns:max-content 1fr;gap:3px 14px;margin:8px 0}
+.facts dt{color:var(--muted)}.facts dd{margin:0}
+.an h4{font-size:13px;margin:10px 0 4px}.an ul{margin:0;padding-left:18px}
+.lang{font-size:11px;padding:1px 6px;border-radius:4px;background:var(--chip);color:var(--muted);margin-left:6px;vertical-align:middle}
+.market{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.market summary{cursor:pointer;font-weight:600;font-size:16px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;margin-top:12px}
+.mgrid h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 8px}
+.brow{display:grid;grid-template-columns:130px 1fr 28px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.brow .b{height:8px;border-radius:4px;background:var(--chip);overflow:hidden}
+.brow .b i{display:block;height:100%;background:var(--accent)}
+.brow.have .b i{background:var(--good)}.brow.gap .b i{background:var(--bad)}
+.brow span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend{font-size:12px;color:var(--muted);margin-top:6px}
 @media (max-width:560px){.card{grid-template-columns:1fr}.score{width:52px;height:52px;font-size:17px}}
 </style>
 </head>
@@ -137,6 +180,7 @@ code{font-size:12px;color:var(--muted)}
 <h1>Jobbmatchning</h1>
 <div class="sub">__COUNT__ annonser matchade mot __NAME__ · __DATE__</div>
 <div class="skills"><strong>Dina kompetenser:</strong> __SKILLS__</div>
+<div id="market"></div>
 <div class="bar">
  <input type="search" id="q" placeholder="Filtrera på titel, företag, kompetens …">
  <label>Minst <input type="range" id="min" min="0" max="100" step="5" value="0"> <span id="minv">0</span></label>
@@ -148,6 +192,7 @@ code{font-size:12px;color:var(--muted)}
 <script>
 const DATA = __DATA__;
 const STATUSES = __STATUSES__;
+const MARKET = __MARKET__;
 const KEY = "jobbmatchning-status";
 let local = {};
 try { local = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
@@ -156,6 +201,37 @@ const statusOf = d => local[d.id] || d.status || "ny";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const st = document.getElementById("st");
 for (const [k, v] of Object.entries(STATUSES)) st.insertAdjacentHTML("beforeend", `<option value="${k}">${v}</option>`);
+
+function analysis(d) {
+  if (!d.facts.length && !d.tasks.length && !d.tips.length) return "";
+  const facts = d.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  const list = (title, arr) => arr.length ? `<h4>${title}</h4><ul>${arr.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  return `<details class="an"><summary>Annonsanalys &amp; tips</summary>
+    ${facts ? `<dl class="facts">${facts}</dl>` : ""}${list("Arbetsuppgifter", d.tasks)}${list("Tips inför ansökan", d.tips)}</details>`;
+}
+
+function bars(rows, max, cls) {
+  return rows.map(r => `<div class="brow ${cls(r)}"><span title="${esc(r.name)}">${esc(r.name)}</span>
+    <div class="b"><i style="width:${Math.round(100 * r.count / max)}%"></i></div><span>${r.count}</span></div>`).join("");
+}
+
+function renderMarket() {
+  if (!MARKET) return;
+  const maxS = Math.max(1, ...MARKET.skills.map(s => s.count));
+  const maxG = Math.max(1, ...MARKET.gaps.map(s => s.count));
+  const kv = o => Object.entries(o).map(([k, v]) => `${esc(k)} ${v}`).join(" · ");
+  document.getElementById("market").innerHTML = `<details class="market" open>
+   <summary>Marknadsanalys – ${MARKET.n} annonser</summary>
+   <div class="mgrid">
+    <div><h3>Mest efterfrågade kompetenser</h3>${bars(MARKET.skills, maxS, r => r.have ? "have" : "")}
+     <div class="legend">Grönt = finns i din profil</div></div>
+    <div><h3>Dina vanligaste luckor</h3>${MARKET.gaps.length ? bars(MARKET.gaps, maxG, () => "gap") : "<p>Inga luckor hittades 🎉</p>"}
+     <div class="legend">Krav väger dubbelt mot meriterande</div>
+     ${MARKET.traits.length ? `<h3 style="margin-top:16px">Eftersökta egenskaper</h3><div class="chips">${MARKET.traits.map(t => `<span class="chip ${t.have ? "ok" : ""}">${esc(t.name)} ${t.count}</span>`).join("")}</div>` : ""}
+     <div class="legend" style="margin-top:10px">Språk: ${kv(MARKET.languages)}<br>Anställning: ${kv(MARKET.employment)}${MARKET.medianYears ? `<br>Median erfarenhetskrav: ${MARKET.medianYears} år` : ""}</div>
+    </div>
+   </div></details>`;
+}
 
 function card(d) {
   const s = statusOf(d);
@@ -167,13 +243,14 @@ function card(d) {
   return `<div class="card ${["sokt","nej"].includes(s) ? "done" : ""}">
    <div class="score ${cls}">${d.score}</div>
    <div>
-    <p class="title">${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a>` : esc(d.title)}</p>
+    <p class="title">${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a>` : esc(d.title)}${d.lang && d.lang !== "okänt" ? `<span class="lang">${d.lang === "svenska" ? "SV" : "EN"}</span>` : ""}</p>
     <div class="meta">${meta}</div>
     ${d.matched.length ? `<div class="chips">${chips(d.matched, "ok")}</div>` : ""}
     ${d.missingReq.length || d.missingOther.length ? `<div class="chips">${chips(d.missingReq, "miss")}${chips(d.missingOther, "")}</div>` : ""}
     <ul class="reasons">${d.reasons.map(r => `<li>${esc(r)}</li>`).join("")}${d.warnings.map(w => `<li class="warn">${esc(w)}</li>`).join("")}</ul>
     ${d.snippet ? `<div class="snip">${esc(d.snippet)}…</div>` : ""}
     <div class="parts">${Object.entries(d.parts).map(([k, v]) => `${k} ${v}`).join(" · ")}</div>
+    ${analysis(d)}
     <div class="actions">${link}
      <select data-id="${esc(d.id)}">${opts}</select>
      <code>jobbmatch ansok ${esc(d.id)}</code>
@@ -199,6 +276,7 @@ document.addEventListener("click", e => {
   const id = e.target.dataset.apply;
   if (id && statusOf(DATA.find(d => d.id === id)) === "ny") { local[id] = "sparad"; save(); setTimeout(render, 300); }
 });
+renderMarket();
 render();
 </script>
 </body>

@@ -5,6 +5,7 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
+from .analys import extract_traits, normalize_trait_list
 from .models import Profile
 from .skills import canonical, extract_skills
 from .text import html_to_text
@@ -86,6 +87,7 @@ def load_profile(config_path: str | Path, cv_path: str | Path | None = None) -> 
         locations=_as_list(p.get("orter")),
         remote_ok=bool(p.get("distans_ok", True)),
         years_experience=p.get("erfarenhet_ar"),
+        traits=normalize_trait_list(_as_list(p.get("egenskaper"))) or extract_traits(cv_text),
         exclude_keywords=_as_list(f.get("uteslut")),
         min_score=int(f.get("min_poang", 0)),
     )
