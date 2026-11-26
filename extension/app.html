@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jobbmatchning</title>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="icons/icon32.png" alt="" width="20" height="20"> Jobbmatchning</div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="annons" aria-selected="true">Annons</button>
+    <button role="tab" data-tab="sparade">Sparade <span class="count" id="savedCount"></span></button>
+    <button role="tab" data-tab="marknad">Marknad</button>
+    <button role="tab" data-tab="profil">Profil</button>
+  </nav>
+</header>
+
+<main>
+  <p id="storeNote" class="banner small" hidden></p>
+  <!-- ANNONS -->
+  <section id="tab-annons" class="tab">
+    <div id="needProfile" class="banner" hidden>
+      Börja med att fylla i din <a href="#" data-goto="profil">profil och ditt CV</a> – sedan får varje annons en poäng.
+    </div>
+    <div class="row source">
+      <span id="sourceLine" class="muted">Öppna en jobbannons på LinkedIn eller Platsbanken.</span>
+      <span class="spacer"></span>
+      <button id="refreshBtn" class="ghost small ext-only" title="Läs annonsen på sidan igen">↻ Läs sidan</button>
+      <button id="pasteToggle" class="ghost small">Klistra in</button>
+    </div>
+    <div id="pasteBox" class="card" hidden>
+      <label for="pasteText" class="lbl">Klistra in hela annonstexten (från LinkedIn-appen, Platsbanken eller annan sajt)</label>
+      <textarea id="pasteText" rows="8" placeholder="Titel&#10;Företag · Ort&#10;&#10;Om jobbet&#10;…"></textarea>
+      <input id="pasteUrl" type="url" placeholder="Länk till annonsen (valfritt)">
+      <div class="row"><button id="pasteGo">Analysera</button><button id="pasteClear" class="ghost">Rensa</button></div>
+    </div>
+    <div id="current"></div>
+  </section>
+
+  <!-- SPARADE -->
+  <section id="tab-sparade" class="tab" hidden>
+    <div class="row">
+      <select id="statusFilter" aria-label="Filtrera på status"><option value="">Alla aktiva</option></select>
+      <span class="spacer"></span>
+      <button id="exportCsv" class="ghost small">Exportera CSV</button>
+    </div>
+    <p id="savedNote" class="muted small"></p>
+    <div id="savedList"></div>
+  </section>
+
+  <!-- MARKNAD -->
+  <section id="tab-marknad" class="tab" hidden>
+    <p class="muted small">Baseras på dina sparade annonser. Spara fler annonser för en säkrare bild.</p>
+    <div id="market"></div>
+  </section>
+
+  <!-- PROFIL -->
+  <section id="tab-profil" class="tab" hidden>
+    <form id="profileForm" class="stack">
+      <div class="card stack">
+        <h2>CV</h2>
+        <label class="file">
+          <input type="file" id="cvFile" accept=".pdf,.txt,.md,text/plain,application/pdf">
+          <span>Välj CV-fil (PDF eller text)</span>
+        </label>
+        <div id="cvStatus" class="muted small"></div>
+        <details>
+          <summary class="small">…eller klistra in CV-texten</summary>
+          <textarea id="cvText" name="cvText" rows="8" placeholder="Klistra in ditt CV här"></textarea>
+        </details>
+      </div>
+
+      <div class="card stack">
+        <h2>Vad du söker</h2>
+        <label class="lbl">Namn <input name="name" autocomplete="name"></label>
+        <label class="lbl">Önskade titlar <span class="hint">kommaseparerat, gärna svenska och engelska</span>
+          <input name="titles" placeholder="Dataanalytiker, Data Analyst, BI-utvecklare"></label>
+        <label class="lbl">Orter <input name="locations" placeholder="Stockholm, Uppsala"></label>
+        <label class="check"><input type="checkbox" name="remoteOk" checked> Distans/hybrid går bra</label>
+        <label class="lbl">Års erfarenhet <input name="years" type="number" min="0" max="50" step="0.5" inputmode="decimal"></label>
+        <label class="lbl">Dina egenskaper <span class="hint">t.ex. noggrann, strukturerad, kommunikativ</span>
+          <input name="traits"></label>
+      </div>
+
+      <div class="card stack">
+        <h2>Kompetenser</h2>
+        <label class="lbl">Viktigaste kompetenser <span class="hint">väger 1,5× tyngre</span>
+          <input name="important" placeholder="Python, SQL, Power BI"></label>
+        <label class="lbl">Fler kompetenser <span class="hint">som inte står i CV:t</span>
+          <input name="extra" placeholder="Tableau, Visma"></label>
+        <label class="lbl">Ignorera <span class="hint">hittas i CV:t men ska inte matchas</span>
+          <input name="ignore"></label>
+        <label class="lbl">Undvik annonser med orden <input name="exclude" placeholder="provision, säkerhetsprövning"></label>
+      </div>
+
+      <div class="row sticky-save"><button type="submit">Spara profil</button><span id="saveStatus" class="muted small"></span></div>
+    </form>
+
+    <div class="card stack">
+      <h2>Kompetenser som hittats</h2>
+      <div id="skillChips" class="chips"><span class="muted small">Spara profilen för att se resultatet.</span></div>
+      <div id="traitChips" class="chips"></div>
+    </div>
+
+    <div class="card stack">
+      <h2>Säkerhetskopia</h2>
+      <p class="muted small">Allt sparas bara på den här enheten. Exportera för att flytta profil och sparade jobb till en annan dator eller webbläsare.</p>
+      <div class="row">
+        <button id="backupExport" class="ghost">Exportera</button>
+        <label class="file ghostbtn"><input type="file" id="backupImport" accept=".json,application/json"><span>Importera</span></label>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

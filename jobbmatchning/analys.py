@@ -134,6 +134,30 @@ def extract_traits(text: str) -> list[str]:
     return [name for name, rx in _TRAIT_RES.items() if rx.search(text)]
 
 
+SALARY_PATTERNS = [
+    r"(?:lön|salary|lönetyp|ersättning)\s*:\s*([^\n]{3,80})",
+    r"((?:fast|individuell|marknadsmässig|konkurrenskraftig) (?:månads)?lön[^.\n]{0,60})",
+    r"(lön enligt (?:överenskommelse|avtal|kollektivavtal)[^.\n]{0,40})",
+    r"(\d[\d\s]{2,7}\s*(?:–|-|till)\s*\d[\d\s]{2,7}\s*(?:kr|sek)[^.\n]{0,20})",
+    r"((?:fast lön )?(?:plus|\+|samt) provision)",
+    r"(competitive salary[^.\n]{0,40})",
+]
+DEADLINE_PATTERNS = [
+    r"sista ansökningsdag(?:en)?\s*(?:är|:)?\s*([0-9]{1,4}[^\n.]{0,20})",
+    r"ansök senast\s*(?:den)?\s*([^\n.]{3,30})",
+    r"(?:application deadline|apply by|last day to apply)\s*:?\s*([^\n.]{3,30})",
+]
+START_PATTERNS = [
+    r"(?:tillträde|startdatum|start)\s*(?::|är|sker)?\s*((?:omgående|snarast|enligt överenskommelse|[0-9]{4}-[0-9]{2}-[0-9]{2}|"
+    r"(?:i |under )?(?:januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december)[^\n.]{0,15}))",
+]
+ROLLING_RE = re.compile(r"löpande urval|selection (?:is )?(?:made )?continuously|rolling basis", re.IGNORECASE)
+CLEARANCE_RE = re.compile(r"säkerhetsprövning|säkerhetsklass|registerkontroll|security clearance", re.IGNORECASE)
+LANG_CONTEXT_RE = re.compile(
+    r"tal|skrift|språk|flytande|obehindrat|behärsk|kunskap|fluent|written|spoken|language|proficien", re.IGNORECASE)
+LICENSE_RE = re.compile(r"körkort|driver'?s licen[cs]e|driving licen[cs]e", re.IGNORECASE)
+
+
 @dataclass
 class AdAnalysis:
     language: str = ""
@@ -207,40 +231,25 @@ def analyze_ad(ad: JobAd) -> AdAnalysis:
 
     a.employment = [label for rx, label in EMPLOYMENT if re.search(rx, text, re.IGNORECASE)]
     a.extent = next((label for rx, label in EXTENT if re.search(rx, text, re.IGNORECASE)), "")
-    a.salary = _first([
-        r"(?:lön|salary|lönetyp|ersättning)\s*:\s*([^\n]{3,80})",
-        r"((?:fast|individuell|marknadsmässig|konkurrenskraftig) (?:månads)?lön[^.\n]{0,60})",
-        r"(lön enligt (?:överenskommelse|avtal|kollektivavtal)[^.\n]{0,40})",
-        r"(\d[\d\s]{2,7}\s*(?:–|-|till)\s*\d[\d\s]{2,7}\s*(?:kr|sek)[^.\n]{0,20})",
-        r"((?:fast lön )?(?:plus|\+|samt) provision)",
-        r"(competitive salary[^.\n]{0,40})",
-    ], text)
-    a.deadline = _first([
-        r"sista ansökningsdag(?:en)?\s*(?:är|:)?\s*([0-9]{1,4}[^\n.]{0,20})",
-        r"ansök senast\s*(?:den)?\s*([^\n.]{3,30})",
-        r"(?:application deadline|apply by|last day to apply)\s*:?\s*([^\n.]{3,30})",
-    ], text)
-    if not a.deadline and re.search(r"löpande urval|selection (?:is )?(?:made )?continuously|rolling basis", text, re.IGNORECASE):
+    a.salary = _first(SALARY_PATTERNS, text)
+    a.deadline = _first(DEADLINE_PATTERNS, text)
+    if not a.deadline and ROLLING_RE.search(text):
         a.deadline = "Löpande urval – sök snart!"
-    a.start = _first([
-        r"(?:tillträde|startdatum|start)\s*(?::|är|sker)?\s*((?:omgående|snarast|enligt överenskommelse|[0-9]{4}-[0-9]{2}-[0-9]{2}|"
-        r"(?:i |under )?(?:januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december)[^\n.]{0,15}))",
-    ], text)
+    a.start = _first(START_PATTERNS, text)
     a.education = [label for rx, label in EDUCATION if re.search(rx, text, re.IGNORECASE)]
     a.years = required_years(desc)
-    a.security_clearance = bool(re.search(r"säkerhetsprövning|säkerhetsklass|registerkontroll|security clearance", text, re.IGNORECASE))
+    a.security_clearance = bool(CLEARANCE_RE.search(text))
 
     for sent in _sentences(desc):
         low = sent.lower()
         is_merit = bool(MERIT_MARK.search(sent))
         is_req = bool(REQUIRED_MARK.search(sent))
         for lang, rx in LANGUAGES.items():
-            if re.search(rf"(?<![a-zåäö])(?:{rx})(?![a-zåäö])", low) and re.search(
-                    r"tal|skrift|språk|flytande|obehindrat|behärsk|kunskap|fluent|written|spoken|language|proficien", low):
+            if re.search(rf"(?<![a-zåäö])(?:{rx})(?![a-zåäö])", low) and LANG_CONTEXT_RE.search(low):
                 target = a.languages_merit if is_merit and not is_req else a.languages_required
                 if lang not in a.languages_required + a.languages_merit:
                     target.append(lang)
-        if re.search(r"körkort|driver'?s licen[cs]e|driving licen[cs]e", low):
+        if LICENSE_RE.search(low):
             a.drivers_license = "Meriterande" if is_merit and not is_req else "Krav"
 
     a.traits = extract_traits(desc)

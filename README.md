@@ -19,6 +19,44 @@ För varje annons får du:
 * **Varningar** – t.ex. "Kräver 8 års erfarenhet (du har 5)" eller uteslutna ord som "provision"
 * En **HTML-rapport** med filter, statusval och knappen **Öppna & sök**
 
+## Webbläsartillägg (Chrome, Edge, Brave) – enklaste sättet
+
+Mappen `extension/` är ett webbläsartillägg som gör allt direkt i webbläsaren, utan
+kommandotolk: öppna ett jobb på **LinkedIn** eller **Platsbanken** så visas poäng,
+annonsanalys och tips i en sidopanel, och poängen syns på tilläggets ikon.
+
+**Installera (en gång):**
+1. Ladda ner repot (Code → Download ZIP) och packa upp.
+2. Öppna `chrome://extensions` (Edge: `edge://extensions`).
+3. Slå på **Utvecklarläge** uppe till höger.
+4. Klicka **Läs in okomprimerat** och välj mappen `extension`.
+5. Fäst tillägget (pusselbiten → nålen) och klicka på ikonen. Fyll i fliken **Profil**
+   och ladda upp ditt CV (PDF eller text).
+
+**Använda:** öppna jobb på LinkedIn – panelen uppdateras när du klickar mellan jobben.
+**Spara jobbet** lägger det i fliken *Sparade* (sorterat efter poäng, med status
+Sparad/Sökt/Intervju/Ej aktuell). Fliken *Marknad* visar vilka kompetenser som
+efterfrågas mest i dina sparade jobb och var du har luckor. På andra jobbsajter:
+markera annonstexten och tryck **Läs sidan**, eller **Klistra in**.
+
+Allt körs lokalt i webbläsaren – ditt CV och dina jobb lämnar aldrig datorn.
+Tillägget läser bara den annons du själv har öppen; det hämtar inga sidor automatiskt.
+
+**Safari (Mac):** Safari-tillägg måste paketeras med Xcode:
+`xcrun safari-web-extension-converter extension/ --app-name Jobbmatchning`, öppna
+projektet i Xcode, kör det, och aktivera tillägget i Safari → Inställningar → Tillägg
+(slå först på "Tillåt osignerade tillägg" under Utvecklare). I Safari öppnas appen som
+en popup i stället för sidopanel. Safari-versionen är inte testad.
+
+**Mobil:** mobilwebbläsare stöder inte tillägg. Använd webbversionen (samma app, där
+du klistrar in annonser) – bygg den med `python tools/build_web.py` och lägg `dist/web`
+på valfri webbserver, eller använd den publicerade versionen.
+
+**Utveckling:** tilläggets motor (`extension/engine/engine.js`) är en översättning av
+Python-motorn. Ordlistor och mönster genereras från Python med
+`python tools/export_engine_data.py`, och `pytest` kontrollerar att JS- och
+Python-versionerna ger samma resultat (kräver Node.js).
+
 ## Svenska annonser och annonsanalys
 
 Verktyget läser både svenska och engelska annonser – från LinkedIn, Platsbanken eller

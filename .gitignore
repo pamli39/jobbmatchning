@@ -4,3 +4,4 @@ __pycache__/
 .jobbmatchning/
 rapport*.html
 rapport*.csv
+dist/
