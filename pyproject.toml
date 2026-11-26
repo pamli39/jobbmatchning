@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jobbmatchning"
+version = "0.1.0"
+description = "Skannar jobbannonser (LinkedIn m.fl.) och matchar dem mot din profil/CV"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+pdf = ["pypdf>=4"]
+docx = ["python-docx>=1"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+jobbmatch = "jobbmatchning.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["jobbmatchning*"]

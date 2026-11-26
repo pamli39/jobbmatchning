@@ -1,0 +1,25 @@
+Dataanalytiker till växande e-handelsbolag
+Nordisk Handel AB · Stockholm, Stockholms län, Sverige · 2 dagar sedan · 48 sökande
+Hybrid
+Heltid
+https://www.linkedin.com/jobs/view/3912345678/
+
+Om jobbet
+Vi söker en dataanalytiker som vill hjälpa oss att fatta datadrivna beslut.
+
+Arbetsuppgifter
+- Bygga och förvalta dashboards i Power BI
+- Analysera försäljnings- och kunddata
+
+Vi söker dig som
+- Har minst 3 års erfarenhet av dataanalys
+- Är skicklig i SQL och Python
+- Har god förmåga att kommunicera med intressenter
+- Talar och skriver svenska och engelska obehindrat
+
+Meriterande
+- Erfarenhet av dbt eller Snowflake
+- Kunskap om Azure
+
+Vi erbjuder
+Hybridarbete, friskvårdsbidrag och kollektivavtal.

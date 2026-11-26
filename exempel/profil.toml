@@ -1,0 +1,26 @@
+# Din profil. Kopiera till profil.toml i repots rot och fyll i.
+
+[profil]
+namn = "Exempelprofil"
+cv = "cv.md"                        # .pdf, .docx, .txt eller .md (relativt den här filen)
+erfarenhet_ar = 5
+onskade_titlar = ["Dataanalytiker", "Data Analyst", "BI-utvecklare", "Data Engineer"]
+orter = ["Stockholm", "Uppsala"]
+distans_ok = true
+
+[kompetenser]
+# Kompetenser som ska räknas även om de inte står i CV:t
+extra = ["Tableau", "Agilt arbetssätt"]
+# Kompetenser som väger extra tungt (dina starkaste/mest önskade)
+viktiga = ["Python", "SQL", "Power BI"]
+# Kompetenser som hittas i CV:t men som du inte vill matcha på
+ignorera = []
+
+# Egna kompetenser/synonymer som inte finns i standardlexikonet
+[kompetenser.synonymer]
+"Looker" = ["looker", "looker studio"]
+
+[filter]
+# Annonser som innehåller dessa ord får kraftigt avdrag
+uteslut = ["säkerhetsprövning", "provision"]
+min_poang = 0

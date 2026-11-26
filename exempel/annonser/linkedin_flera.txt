@@ -1,0 +1,49 @@
+Titel: Senior Data Engineer
+Företag: Fintech Partners
+Ort: Göteborg
+URL: https://www.linkedin.com/jobs/view/senior-data-engineer-at-fintech-partners-3998877665
+Typ: På plats
+
+About the job
+We are looking for a Senior Data Engineer to build our data platform.
+
+Requirements
+- 8+ years of experience in data engineering
+- Strong Scala and Spark skills
+- Experience with Kafka and AWS
+- Kubernetes and Terraform
+
+Nice to have
+- Python
+- Experience with financial data
+
+---
+Titel: Säljare B2B – kontorsprodukter
+Företag: Kontorsgruppen
+Ort: Malmö
+URL: https://www.linkedin.com/jobs/view/4011122233/
+
+Om jobbet
+Vi söker en driven säljare med fokus på nykundsbearbetning. Fast lön plus provision.
+
+Krav
+- Erfarenhet av B2B-försäljning
+- B-körkort
+- CRM-system som Salesforce
+
+---
+Titel: BI-utvecklare
+Företag: Region Uppsala
+Ort: Uppsala
+URL: https://www.linkedin.com/jobs/view/4022233344/
+Typ: Hybrid
+
+Om tjänsten
+Som BI-utvecklare hos oss utvecklar du rapporter och datamodeller.
+
+Kvalifikationer
+- Erfarenhet av Power BI och DAX
+- Goda kunskaper i SQL
+- Erfarenhet av datalager
+
+Det är meriterande om du har erfarenhet av Azure Synapse eller Python.
