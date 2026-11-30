@@ -19,6 +19,17 @@ För varje annons får du:
 * **Varningar** – t.ex. "Kräver 8 års erfarenhet (du har 5)" eller uteslutna ord som "provision"
 * En **HTML-rapport** med filter, statusval och knappen **Öppna & sök**
 
+## Inne i Claude (skill)
+
+Mappen `claude-skill/jobbmatchning/` är en Claude-skill: klistra in eller skärmdumpa en annons i
+en chatt med Claude och fråga "har jag chans till intervju?", så matchar Claude annonsen mot ditt
+CV och bedömer chansen, med krav som uppfylls/saknas, nyckelord, förslag på CV-ändringar och
+punkter till personligt brev. Skillen kör samma matchningsmotor som verktyget i övrigt.
+
+Bygg uppladdningsfilen med `python tools/build_skill.py --zip` och ladda upp
+`dist/jobbmatchning.zip` i claude.ai under **Inställningar → Funktioner → Skills**
+(kräver att "Kodkörning och filskapande" är påslaget).
+
 ## Webbläsartillägg (Chrome, Edge, Brave) – enklaste sättet
 
 Mappen `extension/` är ett webbläsartillägg som gör allt direkt i webbläsaren, utan
